@@ -1,0 +1,4 @@
+upstream/** -text
+*.py text eol=lf
+upstream/**/*.py -text
+upstream/*.py -text

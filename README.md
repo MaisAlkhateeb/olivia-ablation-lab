@@ -2,7 +2,20 @@
 
 A reproducible workflow to rebuild Olivia from random initialization and measure **one change at a time**. Start with **ETTh2 at 192 steps**. In the earlier all-window experiment, full-shot adaptation raised MSE by 4.12% while lowering MAE. This is the clearest place to test why the two metrics disagree.
 
-[Colab notebook](notebooks/Olivia_Study.ipynb) · [Research plan](docs/plan.md) · [Source training](docs/source.md) · [Datasets](docs/datasets.md) · [Ablations](docs/variants.md) · [Original launcher](docs/native.md) · [External benchmarks](docs/external.md)
+[Windows PowerShell and Linux GPU server](server/README.md) · [Colab notebook](notebooks/Olivia_Study.ipynb) · [Research plan](docs/plan.md) · [Source training](docs/source.md) · [Datasets](docs/datasets.md) · [Ablations](docs/variants.md) · [Original launcher](docs/native.md) · [External benchmarks](docs/external.md)
+
+## Start from Windows PowerShell
+
+Download and extract the project ZIP. From its root, run the following on the Windows computer where the SSH alias `server2` is configured. The launcher transfers the source and sets up a separate environment on the server.
+
+```powershell
+Set-Location .\server
+.\Olivia.ps1 Check
+.\Olivia.ps1 Start
+.\Olivia.ps1 Status
+```
+
+The detached job runs the original pretraining and tuning stages, then compares two loss weights on ETTh2 at 192 steps using validation only. Once the job completes, use `.\Olivia.ps1 Download` to review validation and `.\Olivia.ps1 Finish` to lock the planned runs and test them. Download the final reports after Finish completes. See the [server guide](server/README.md) for GPU selection, recovery, checkpoint reuse and more datasets.
 
 ## Start in Colab
 

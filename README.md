@@ -4,6 +4,14 @@ A reproducible workflow to rebuild Olivia from random initialization and measure
 
 [Windows PowerShell and Linux GPU server](server/README.md) · [Colab notebook](notebooks/Olivia_Study.ipynb) · [Research plan](docs/plan.md) · [Source training](docs/source.md) · [Datasets](docs/datasets.md) · [Ablations](docs/variants.md) · [Original launcher](docs/native.md) · [External benchmarks](docs/external.md)
 
+## Experiments 18–22
+
+The ETTh2 H192 pilot found that fixed-band blending reduced test MSE relative to global blending in **4 of 17** matched comparisons. The follow-up keeps global blending as the primary control. It tests freezing or shrinking the slow correction, learning frequency boundaries, using multiscale averages, and fitting frequency weights by forecast lead.
+
+[Methods and evaluation plan](docs/plan.md#8-experiments-1822) · [Run from Windows PowerShell on server2](server/README.md#experiments-1822) · [Calibration code](olivia_lab/frequency.py)
+
+For an existing locked `pilot192`, use the separate frequency runner to reuse all 17 fits on later ETTh2 observations. The optional ETTh1 and Electricity study fits only new downstream models. Both workflows leave the original results in place.
+
 ## Start from Windows PowerShell
 
 Download and extract the project ZIP. From its root, run the following on the Windows computer where the SSH alias `server2` is configured. The launcher transfers the source and sets up a separate environment on the server.

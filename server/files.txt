@@ -4,6 +4,8 @@ olivia_lab/branch.py
 olivia_lab/data.py
 olivia_lab/experiment.py
 olivia_lab/external.py
+olivia_lab/frequency.py
+olivia_lab/frequency_study.py
 olivia_lab/metrics.py
 olivia_lab/model.py
 olivia_lab/native.py
@@ -19,12 +21,16 @@ requirements.txt
 server/Olivia.ps1
 server/driver.py
 server/files.txt
+server/frequency.sh
 server/test_driver.py
+server/test_frequency.sh
 tests/__init__.py
 tests/test_branch.py
 tests/test_data.py
 tests/test_experiment.py
 tests/test_external.py
+tests/test_frequency.py
+tests/test_frequency_study.py
 tests/test_metrics.py
 tests/test_native.py
 tests/test_source.py

@@ -108,3 +108,67 @@ ssh server2 'python3 Mais/Olivia_Server/manual-v1/server/driver.py status'
 ssh server2 'python3 Mais/Olivia_Server/manual-v1/server/driver.py download'
 scp server2:Mais/Olivia_Server/jobs/original/pilot192/results.zip .\Olivia_results.zip
 ```
+
+## Experiments 18–22
+
+Use this workflow after finishing the original `pilot192`. The [research plan](../docs/plan.md#8-experiments-1822) defines the five methods and evaluation periods. The default commands read the 17 locked fits and reuse the original training environment. They never pretrain, tune or fit a network. They score the later ETTh2 period only. The optional `fit-panels` action explicitly trains new downstream models.
+
+### 1. Install a separate copy and preview the plan
+
+Download the updated main branch with **Code → Download ZIP**. Run the following in **Windows PowerShell** at the local `PS C:\...` prompt. Use the same account and `server2` alias as before. If you are inside Ubuntu, enter `exit` first. Keep the original server folder `manual-v1` intact.
+
+```powershell
+$zip = Join-Path $HOME 'Downloads\olivia-ablation-lab-main.zip'
+if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw "Cannot find $zip" }
+scp $zip server2:Mais/Olivia_Server/frequency-v1.zip
+if ($LASTEXITCODE -ne 0) { throw 'Transfer failed' }
+ssh server2 'cd ~/Mais/Olivia_Server && mkdir frequency-v1 && python3 -m zipfile -e frequency-v1.zip frequency-v1 && cd frequency-v1/olivia-ablation-lab-main && bash server/test_frequency.sh && ../../env311/bin/python -m unittest tests.test_frequency tests.test_frequency_study && bash server/frequency.sh plan'
+```
+
+The setup uses a new folder and stops if it already exists. To repeat the preview after installation, use this command.
+
+```powershell
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && bash server/frequency.sh plan'
+```
+
+The expected pilot plan has **17 fits and 153 score rows**. Each match includes zero-shot, the selected forecast, global blending, fixed-band blending and experiments 18–22. Plan checks the old fit receipts and never launches GPU work.
+
+### 2. Calibrate and freeze on validation
+
+```powershell
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && bash server/frequency.sh calibrate pilot192 1'
+```
+
+Wait for `Frozen` or `Already calibrated`. The command recomputes the validation forecasts from the saved weights. All methods use the original forecast-selected checkpoint. The runner checks the existing control weights before writing a separate frequency lock. Review `~/Mais/Olivia_Server/runs/original/frequency/pilot192/lock.json` before testing.
+
+### 3. Test once on later observations and retrieve the report
+
+```powershell
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && bash server/frequency.sh test pilot192 1'
+if ($LASTEXITCODE -ne 0) { throw 'Test failed. Inspect the error before downloading.' }
+scp server2:Mais/Olivia_Server/runs/original/frequency/pilot192/results.zip "$HOME\Downloads\Olivia_Frequency_18_22.zip"
+```
+
+Open `paired.csv` and filter to `contrast=primary`. The control is `global_blend`. Positive gains mean lower error. A negative `delta_mse` favors the candidate. The ZIP also contains the calibration lock, all matched scores, and the per-seed summary grouped by panel, horizon, setting and backbone. The percentage formula is 100 × (control − candidate) / control. A zero control has no percentage.
+
+Use `bash server/frequency.sh report pilot192` on the server to rebuild a complete report without GPU inference. A repeated test checks the calibration and reuses matching completed scores. Keep the same Python, Torch, NumPy, model code, GPU type, data and weights throughout the study. Use the server's allocated GPU. The launcher checks availability and takes the same worker lock as the original driver. The commands run in the foreground unless you explicitly use a background shell.
+
+### 4. Replicate on additional datasets
+
+This separate, optional step fits 18 downstream models on ETTh1 and Electricity using the saved tuned source. It can take substantially longer than the pilot evaluation. Confirm those test periods are still unused before committing to the study. This command runs the fits and locks the new study in the background. It does not evaluate any test windows.
+
+```powershell
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && (nohup bash server/frequency.sh fit-panels 1 >panels192.log 2>&1 </dev/null &)'
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && tail -n 15 panels192.log'
+```
+
+Wait for the log to show the frozen 18-job study. Run each command separately and check that it succeeds before continuing. Expect 162 matched score rows.
+
+```powershell
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && bash server/frequency.sh plan panels192'
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && bash server/frequency.sh calibrate panels192 1'
+ssh server2 'cd ~/Mais/Olivia_Server/frequency-v1/olivia-ablation-lab-main && bash server/frequency.sh test panels192 1'
+scp server2:Mais/Olivia_Server/runs/original/frequency/panels192/results.zip "$HOME\Downloads\Olivia_Frequency_Panels192.zip"
+```
+
+For custom studies use the ordinary `olivia_lab.experiment fit` and `lock` commands first. Then call `python -m olivia_lab.frequency_study plan --root "$ROOT" --study NAME`, followed by the same command with `calibrate`, `test` and optionally `report`. Do not run the original Finish on those new panels first. Use a single writer per workspace if calling Python directly.

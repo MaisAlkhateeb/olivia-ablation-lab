@@ -90,3 +90,51 @@ Run the same baseline protocol on the original project. Use matching training fi
 ## 7. Follow-up work
 
 A protected frequency penalty is a first test of selective harmonization. A matched multiscale history adapter is a first test of multiple resolutions. Further questions include domain-specific spectral divergence measured on training data, exact preservation of selected Fourier pairs, cross-component error cancellation, and jointly learned scale selection. They require separate designs and evidence before any novelty or accuracy claim.
+
+## 8. Experiments 18–22
+
+In the completed ETTh2 full-shot H192 pilot, fixed frequency blending beat a single global weight on test MSE in **4 of 17** matched comparisons. All 17 unblended corrections raised the slow-band MSE contribution relative to zero-shot. These results motivate a new study. The original test is a discovery sample.
+
+Each experiment changes **how a saved model's forecast correction is applied**. The 17 backbone variants, original training losses, source weights and pilot lock stay unchanged. All seven blending rules use the same zero-shot and adapted forecast pair. Compare each new rule with global blending first and fixed bands second.
+
+| ID | Report key | Change relative to the fixed-band rule |
+|---|---|---|
+| 18 | `exp18_freeze_low` | Set the slow coefficient to zero. Keep the pretrained forecast's slow component intact. |
+| 19 | `exp19_regularize_low` | Penalize the squared energy of the slow correction with a fixed multiplier of 1. |
+| 20 | `exp20_adaptive_bands` | Learn two Fourier cut points and three weights from validation error. |
+| 21 | `exp21_multiscale` | Replace Fourier bands with three orthogonal components from nested 48-hour and 12-hour block means. |
+| 22 | `exp22_lead_bands` | Fit three frequency weights separately for each quarter of the prediction horizon. |
+
+### Calibration and controls
+
+Write the zero-shot forecast as $z$, the adapted forecast as $f$, and the correction as $d=f-z$. The validation residual is $e=y-z$. Fit all rules on the original validation windows at the epoch selected by validation forecast MSE. Save the coefficients and boundaries before evaluating any new targets.
+
+$$\widehat y = z+\sum_b a_b P_b d,\qquad 0\le a_b\le 1.$$
+
+For mutually orthogonal components $x_b=P_b d$, the validation least-squares solution is
+
+$$a_b=\mathrm{clip}_{[0,1]}\frac{\sum e x_b}{\sum x_b^2}.$$
+
+A component with negligible energy gets zero weight. The **global control** uses one component $d$. The **fixed-band control** uses the mean and periods longer than 48 hours, periods from 12 through 48 hours inclusive, and periods shorter than 12 hours. These are physical hours. The hourly controls match the original pilot. On subhourly panels this new protocol converts hours to samples. For a horizon of at most 48 hours the slow component contains only the mean.
+
+- **18 and 19** leave the middle and fast weights unchanged. In 19 the penalty doubles the slow denominator before clipping. The coefficient may still reach 1.
+- **20** searches every pair of cut points with three nonempty consecutive groups of one-sided FFT bins. The score is validation SSE with the appropriate real-FFT multiplicities. Prefer fixed cuts on a numerical tie. Saved cuts are the first middle and fast bin indices starting from bin zero.
+- **21** uses the coarse average, the 12-hour average minus the coarse average, and the correction minus the 12-hour average. Averages start at lead 1 and use the actual size of the last block. This tests a different decomposition at the same parameter count.
+- **22** uses the same fixed Fourier components over the full horizon. Within each lead quarter the components can be correlated. Fit the three coefficients jointly with box-constrained least squares. At H192 the groups cover leads 1–48, 49–96, 97–144 and 145–192.
+
+### Evaluation agreed before viewing new results
+
+| Study | Targets and checkpoints | Comparisons |
+|---|---|---|
+| `pilot192` follow-up | ETTh2 rows [14400, 17420) after the original test, 17 existing full-shot H192 fits, seed 2021 | 19,803 channel-windows per fit, 153 score rows |
+| `panels192` replication | ETTh1 and Electricity standard test periods, full-shot H192, seeds 2021, 2022, 2023 | 18 new downstream fits using the same tuned source, 162 score rows |
+
+Row indices are zero-based and the end is excluded. ETTh2 uses 512 previous samples as context at each origin. The first target follows the original benchmark's final row. Its scaler uses the original training split. Later contexts can contain earlier observed outcomes. The follow-up period is a separate temporal evaluation and has no published Olivia score. Keep ETTh2 separate from the two replication panels.
+
+The external grid uses `baseline`, `forecast_only` and `shared_lr` on each panel and seed. Use the baseline backbone for the primary replication and the other two as sensitivity checks. Before starting, confirm these panels' test periods have been reserved for this evaluation. The runner refuses existing non-ETTh2 test receipts in the selected study. It cannot detect results viewed elsewhere. ETTm2 is excluded because it measures the ETTh2 transformer.
+
+Compare all five methods with **global blending** on the same examples and seed. Use paired MSE differences as primary and MAE as secondary. Retain fixed-band blending, zero-shot and unblended forecasts as additional controls. Report each dataset and backbone separately, including the number of seeds, mean paired difference, standard deviation and count of wins. The repeated zero-shot rows represent one common reference per match. Neither the 17 related fits nor overlapping windows are independent replicates. Keep all methods in the report even if their scores deteriorate.
+
+### Run on server2
+
+The [server instructions](../server/README.md#experiments-1822) use the existing environment, source and per-epoch checkpoints. The results-only ZIP is sufficient for a plan. Calibration and evaluation also need the original datasets and weights. The new [calibration code](../olivia_lab/frequency.py) and [study runner](../olivia_lab/frequency_study.py) are independent of the old training registry. The runner supports any compatible locked grid through `--study`, with ETTh2 always evaluated on the later period.
